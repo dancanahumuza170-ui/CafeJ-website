@@ -1,2 +1,2 @@
 
-window.CAFEJ_API = " https://funny-resistant-moves-smoking.trycloudflare.com";
+window.CAFEJ_API = "";

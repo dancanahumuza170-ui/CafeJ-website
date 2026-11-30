@@ -1,2 +1,2 @@
 
-window.CAFEJ_API = "https://jessica-answer-soft-lady.trycloudflare.com/CafeJ-WAMP/api.php";
+window.CAFEJ_API = " https://funny-resistant-moves-smoking.trycloudflare.com";

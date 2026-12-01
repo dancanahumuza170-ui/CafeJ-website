@@ -67,7 +67,7 @@
   [[102, "Italian"], [105, "Italian"]].forEach(function (x) { byId(menu, x[0]).cuisine = x[1]; });
   var m5 = byId(menu, 105); m5.off = 10; m5.rating = "4.7"; m5.sub = "Classic Delight";
   var POPULAR = [112, 105, 113, 114, 115], SLIDES = [111, 105, 112], slideIdx = 0;
-  var reservations = [], nextRes = 1, reviews = [], subscribers = [];
+  var reservations = [], nextRes = 1, reviews = [], subscribers = [], emailLog = [];
   var flowD = ["Pending", "Preparing", "Ready", "Out for delivery", "Completed"];
   function zoneFee(n) { var z = ZONES.filter(function (x) { return x[0] === n; })[0]; return z ? z[1] : 0; }
   function isDel(o) { return o.type === "delivery"; }
@@ -134,9 +134,10 @@
   function viewReserve() {
     var u = user(), s = state.res || {};
     if (!u) return head("Reservations", "A table is reserved once you have paid the deposit.") + '<div class="panel">Sign in to reserve a table. <button class="btn sm primary" data-act="tab" data-v="account">Sign in or create an account</button></div>';
+    var mine = SERVER ? reservations : reservations.filter(function (r) { return r.email === u.email; });
     var times = ["12:00", "13:00", "14:00", "15:00", "16:00", "18:00", "19:00"];
     return head("Reservations", "Your table is reserved only after you pay the deposit of " + ugx(RESERVATION_FEE) + ". Staff then confirm it.") + '<form novalidate class="panel stack" style="max-width:520px" id="resForm"><div class="two"><label class="f">Full name<input class="in" id="rsName" data-f="name" maxlength="60" required value="' + esc(s.rsName !== undefined ? s.rsName : u.name) + '"></label><label class="f">Phone<input class="in" id="rsPhone" data-f="phone" maxlength="13" inputmode="tel" required value="' + esc(s.rsPhone !== undefined ? s.rsPhone : u.phone) + '"></label></div><div class="two"><label class="f">Date<input class="in" id="rsDate" type="date" min="' + new Date().toISOString().slice(0, 10) + '" required value="' + esc(s.rsDate || "") + '"></label><label class="f">Time<select class="in" id="rsTime">' + times.map(function (t) { return "<option" + (s.rsTime === t ? " selected" : "") + ">" + t + "</option>"; }).join("") + '</select></label></div><label class="f">Guests<input class="in" id="rsGuests" type="number" min="1" max="12" required value="' + esc(s.rsGuests || "2") + '"></label><h3 style="margin:6px 0 0">Pay the deposit: ' + ugx(RESERVATION_FEE) + "</h3>" + payFields() + '<button class="btn primary" type="submit">Pay deposit and reserve</button></form>' +
-      (reservations.length ? '<div style="margin-top:16px">' + table("Your reservations", ["Name", "Date", "Time", "Guests", "Deposit", "Status"], reservations.map(function (r) { return [esc(r.name), r.date, r.time, r.guests, ugx(r.deposit || 0), pill(r.status)]; })) + "</div>" : "");
+      (mine.length ? '<div style="margin-top:16px">' + table("Your reservations", ["Name", "Date", "Time", "Guests", "Deposit", "Status"], mine.map(function (r) { return [esc(r.name), r.date, r.time, r.guests, ugx(r.deposit || 0), pill(r.status)]; })) + "</div>" : "");
   }
   function viewReviews() {
     var u = user(), avg = reviews.length ? (reviews.reduce(function (a, r) { return a + r.stars; }, 0) / reviews.length).toFixed(1) : "";
@@ -223,7 +224,10 @@
   function viewChefStock() {
     return head("Stock", "Mark dishes sold out or available. Prices are managed by staff.") + '<div class="tbl-wrap"><table><thead><tr><th>Item</th><th>Availability</th></tr></thead><tbody>' + menu.map(function (m) { return "<tr><td>" + esc(m.name) + '</td><td><button class="btn sm" data-act="toggle" data-id="' + m.id + '">' + (m.avail ? "Available · mark sold out" : "Sold out · mark available") + "</button></td></tr>"; }).join("") + "</tbody></table></div>";
   }
-  function recordsExtra() { return resTable() + table("Newsletter subscribers", ["Email"], subscribers.map(function (e) { return [esc(e)]; })); }
+  function recordsExtra() {
+    return resTable() + table("Emails sent by the system (last 50)", ["When", "To", "Type", "Status", "Detail"], emailLog.map(function (m) { return [esc(m.created_at), esc(m.to_email), esc(m.kind), m.status === "sent" ? '<span class="pill Paid">sent</span>' : '<span class="pill Cancelled">failed</span>', esc(m.error || "")]; })) +
+      table("Newsletter subscribers", ["Email"], subscribers.map(function (e) { return [esc(e)]; }));
+  }
 
   /* ---------- live chat: guest <-> kitchen ---------- */
   // CONNECT LIVE CHAT ACROSS DEVICES: create a free Firebase Realtime Database (steps in CHAT-SETUP.txt) and paste its address
@@ -343,14 +347,15 @@
     fill(customers, d.customer ? [d.customer] : []); state.user = d.customer ? d.customer.id : null; if (d.customer) state.phone = d.customer.phone;
     fill(staffUsers, d.admin ? [d.admin] : []); session = d.admin ? { uid: d.admin.id } : null; state.role = d.admin ? portalOf(d.admin) : "customer"; RESERVATION_FEE = d.reservationFee || RESERVATION_FEE;
   }
-  function loadAdmin() { return api("admin_data").then(function (d) { fill(orders, d.orders); fill(payments, d.payments); fill(customers, d.customers); fill(reservations, d.reservations || []); fill(subscribers, d.subscribers || []); if (d.staff) fill(staffUsers, d.staff); }); }
+  function loadAdmin() { return api("admin_data").then(function (d) { fill(orders, d.orders); fill(payments, d.payments); fill(customers, d.customers); fill(reservations, d.reservations || []); fill(subscribers, d.subscribers || []); fill(emailLog, d.emails || []); if (d.staff) fill(staffUsers, d.staff); }); }
   function loadMine() { return api("my_data").then(function (d) { fill(orders, d.orders); fill(payments, d.payments); }); }
   function loadMenu() { return api("menu").then(function (d) { fill(menu, d.menu); }); }
   function reloadData() { return !SERVER ? Promise.resolve() : me() ? loadAdmin() : user() ? loadMine() : Promise.resolve(); }
   function sigNow() { return JSON.stringify([orders.map(function (o) { return o.id + o.status + (o.fwd ? 1 : 0) + (o.chef || 0); }), reservations.map(function (r) { return r.id + r.status; }), menu.map(function (m) { return m.id + ":" + m.price + ":" + m.off + ":" + m.avail; }), payments.map(function (p) { return p.id + p.status; }), staffUsers.length, subscribers.length]); }
   function poll() {
-    if (!SERVER || state.processing) return;
+    if (state.processing) return;
     var ae = document.activeElement; if (ae && /INPUT|SELECT|TEXTAREA/.test(ae.tagName) && $("#app").contains(ae)) return;
+    if (!SERVER) { if (me()) resLoad().then(function () { var s = sigNow(); if (s !== lastSig) { lastSig = s; render(); } }); return; }
     (me() ? loadAdmin() : user() ? loadMine() : Promise.resolve()).then(function () { return me() ? null : loadMenu(); }).then(function () { var s = sigNow(); if (s !== lastSig) { lastSig = s; render(); } }).catch(noop);
   }
   setInterval(poll, 6000);
@@ -370,9 +375,17 @@
     if (!reason || !local) { b.hidden = true; return; }
     b.innerHTML = apiConfigured ? "<b>Cannot reach the database server.</b> " + esc(reason) + " Check that WAMP is green and the tunnel is running, then reload." : "<b>Not connected to the database (demo mode).</b> " + esc(reason) + ' Open the site at <b>http://localhost/cafej/</b> with WAMP green, and run <a href="check.php">check.php</a> to see what to fix. Until then nothing is saved in MySQL.'; b.hidden = false;
   }
+  /* ---------- reservations without the database: kept so they survive a refresh ---------- */
+  // With the database (WAMP) reservations are saved by api.php. Without it they are saved here:
+  // in Firebase when FIREBASE_URL is set (shared by every device), otherwise in this browser only.
+  function resSave(r) { return SERVER ? Promise.resolve() : chatCore.patch("reservations/r" + r.id, r); }
+  function resLoad() {
+    if (SERVER) return Promise.resolve();
+    return chatCore.read("reservations").then(function (all) { fill(reservations, Object.keys(all || {}).map(function (k) { return all[k]; }).sort(function (a, b) { return a.id - b.id; })); }).catch(noop);
+  }
   function boot() {
     probe().then(function (d) { SERVER = true; dbBanner(""); applyPublic(d); return (d.admin ? loadAdmin() : d.customer ? loadMine() : Promise.resolve()).catch(noop); })
-      .catch(function (er) { if (apiConfigured) { OFFLINE = true; state.offlineWhy = er.message; } dbBanner(er.message); }).then(function () { lastSig = sigNow(); heroUpdate(); routeHash(); render(); });
+      .catch(function (er) { if (apiConfigured) { OFFLINE = true; state.offlineWhy = er.message; } dbBanner(er.message); }).then(function () { return resLoad(); }).then(function () { lastSig = sigNow(); heroUpdate(); routeHash(); render(); });
   }
 
   /* ---------- chrome ---------- */
@@ -622,7 +635,7 @@
     else if (a === "kactive") { var ku = byId(staffUsers, id); ku.active = !ku.active; srv("staff_update", { id: ku.id, active: ku.active }); saveUsers(); toast(ku.name + (ku.active ? " can log in again." : " can no longer log in.")); render(); }
     else if (a === "kreset") { var rp = window.prompt("New password for " + byId(staffUsers, id).name + " (6+ characters):"); if (rp && !ruleTest("pass", rp)) { var ru = byId(staffUsers, id); ru.hash = hpw(ru.username, rp); srv("staff_reset", { id: ru.id, password: rp }); saveUsers(); toast("Password reset."); } else if (rp) toast(RULES.pass.msg); }
     else if (a === "kdel") { var du = byId(staffUsers, id); if (window.confirm("Delete the account for " + du.name + "?")) { staffUsers = staffUsers.filter(function (x) { return x.id !== id; }); srv("staff_delete", { id: id }); saveUsers(); render(); } }
-    else if (a === "rconfirm") { if (SERVER) { api("reservation_confirm", { id: id }).then(reloadData).then(function () { render(); }).catch(function (er) { toast(er.message); }); } else { reservations.filter(function (r) { return r.id === id; })[0].status = "Confirmed"; render(); } }
+    else if (a === "rconfirm") { if (SERVER) { api("reservation_confirm", { id: id }).then(reloadData).then(function () { render(); }).catch(function (er) { toast(er.message); }); } else { var rr = reservations.filter(function (r) { return r.id === id; })[0]; rr.status = "Confirmed"; resSave(rr); render(); } }
     else if (a === "role") { state.role = v; if (v === "customer" && state.view === "confirm") state.view = "menu"; render(); }
     else if (a === "tab") { if (v === "menu") { state.cuisine = ""; state.q = ""; $("#gq").value = ""; } if (state.role === "customer") state.view = v; else if (state.role === "chef") state.chefView = v; else state.staffView = v; state.checkErr = ""; render(); window.scrollTo(0, 0); }
     else if (a === "cat") { state.cat = v; state.cuisine = ""; if (b.dataset.go) state.view = b.dataset.go; render(); window.scrollTo(0, 0); }
@@ -695,7 +708,7 @@
       var lu = staffUsers.filter(function (x) { return x.username.toLowerCase() === un; })[0];
       if (!lu || lu.hash !== hpw(lu.username, pw)) state.authErr = "Wrong username or password.";
       else if (!lu.active) state.authErr = "This account has been disabled. Ask a staff member.";
-      else { setSession(lu); try { history.replaceState(null, "", location.pathname + location.search); } catch (e3) {} state.role = portalOf(lu); state.staffView = "orders"; state.chefView = "kitchen"; state.authErr = ""; }
+      else { setSession(lu); try { history.replaceState(null, "", location.pathname + location.search); } catch (e3) {} state.role = portalOf(lu); state.staffView = "orders"; state.chefView = "kitchen"; state.authErr = ""; resLoad().then(function () { render(); }); }
       render(); window.scrollTo(0, 0);
     } else if (e.target.id === "addKitchen") {
       var ker = firstErr([["name", clean($("#kName").value)], ["user", $("#kUser").value.trim().toLowerCase()], ["pass", $("#kPass").value]]); if (ker) { formErr(e.target, ker); return; } formErr(e.target, "");
@@ -720,7 +733,7 @@
         var done = function (r) { reservations.push(r); state.processing = false; state.payAmount = 0; state.res = null; toast("Deposit paid. Your table request was sent. Staff will confirm."); render(); };
         var bad = function (er) { state.processing = false; state.payAmount = 0; render(); toast(er.message); };
         if (SERVER) api("reservation", { name: rn, phone: rp, date: rd, time: rt, guests: rg, method: state.method === "card" ? "Credit card" : "Mobile money", momo: state.phone }).then(function (d) { done(d.reservation); }).catch(bad);
-        else done({ id: nextRes++, name: rn, phone: rp, date: rd, time: rt, guests: rg, status: "Requested", deposit: RESERVATION_FEE, cid: user().id });
+        else { var nr = { id: Date.now(), name: rn, phone: rp, date: rd, time: rt, guests: rg, status: "Requested", deposit: RESERVATION_FEE, cid: user().id, email: user().email }; resSave(nr).then(function () { done(nr); }, function () { done(nr); }); }
       }, 1800);
     } else if (e.target.id === "revForm") {
       if (!$("#rvText").value.trim()) { formErr(e.target, "Please write a short review."); return; }

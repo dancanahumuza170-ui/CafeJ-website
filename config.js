@@ -1,2 +1,2 @@
 
-window.CAFEJ_API = " https://elephant-moving-hopes-genetic.trycloudflare.com";
+window.CAFEJ_API = "https://louis-recycling-permits-inkjet.trycloudflare.com";

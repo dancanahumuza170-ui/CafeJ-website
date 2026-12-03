@@ -147,7 +147,7 @@
   }
   function viewSupport() {
     var faq = [["How do I track my order?", "Open Orders in the menu on the left. The tracker updates as the kitchen works on it."], ["How does delivery work?", "Choose Delivery at checkout, pick your area and enter your address. Fees are in the table below."], ["Which payment methods do you accept?", "Mobile money and credit or debit card."], ["How do I reserve a table?", "Open Reservations, choose the date, time and guests, and pay the deposit of " + ugx(RESERVATION_FEE) + ". Your table is reserved once the deposit is paid."], ["Can I cancel an order?", "Yes, while it is still Pending. Open Orders and choose Cancel; a refund request goes to staff."], ["How do I use a promo code?", "Add items, open your cart and enter the code. TASTY30 gives 30% off a first order."]];
-    return head("Support", "We are here to help.") + '<div class="panel stack" style="max-width:640px"><div><b>Contact</b><div class="hint">Phone: 07XX XXX XXX · Email: hello@example.com</div></div></div>' +
+    return head("Support", "We are here to help.") + '<div class="panel stack" style="max-width:640px"><div><b>Contact</b><div class="hint">Phone: 0393 242 633 · Email: cafw@wonders.ac.ug</div></div></div>' +
       '<div class="sec-head"><h2>FAQs</h2></div><div class="stack" style="max-width:640px">' + faq.map(function (f) { return '<details class="panel"><summary><b>' + f[0] + "</b></summary><p class=\"sub\" style=\"margin:8px 0 0\">" + f[1] + "</p></details>"; }).join("") + '</div><div class="sec-head"><h2>Delivery fees</h2></div>' + deliveryPanel();
   }
   /* ---------- input rules: what each text box accepts ---------- */
